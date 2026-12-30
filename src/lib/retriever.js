@@ -1,4 +1,4 @@
-import { portfolioData } from '../data/portfolio';
+import { portfolioData } from '../data/portfolio.js';
 
 export function retrievePortfolioContext(query, selectedProject) {
   const q = query.toLowerCase();
