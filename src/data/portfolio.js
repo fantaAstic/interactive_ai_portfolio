@@ -88,11 +88,11 @@ categories: [
     {
       company: "Project Ndiyan",
       role: "Lead Engineer - Software & Data Architecture",
-      years: "Aug 2026 – Present",
-      description: "Leading IoT sensor infrastructure design and building real-time flood monitoring dashboards.",
+      years: "Aug 2026 – Oct 2026",
+      description: "Led IoT sensor infrastructure design and built real-time flood monitoring dashboards.",
       highlights: [
-        "Architecting backend telemetry systems for IoT devices.",
-        "Developing real-time data pipelines for environmental monitoring."
+        "Architected backend telemetry systems for IoT devices.",
+        "Developed real-time data pipelines for environmental monitoring."
       ]
     },
     {
@@ -144,18 +144,18 @@ categories: [
   projects: [
   {
       title: "Interactive AI Portfolio",
-      subtitle: "Personal portfolio with a client-side RAG assistant (Sep 2026 - Present)",
-      description: "A modern, card-based portfolio platform featuring a custom retrieval-augmented generation (RAG) assistant that answers recruiter questions using structured JSON data to eliminate hallucinations.",
-      technologies: ["React", "Tailwind CSS", "Vite", "Gemini API", "Client-Side RAG"],
+      subtitle: "Personal portfolio with a RAG assistant (Sep 2026 - Present)",
+      description: "A modern, card-based portfolio platform featuring a custom retrieval-augmented generation (RAG) assistant that answers recruiter questions using structured JSON data to help ground responses.",
+      technologies: ["React", "Tailwind CSS", "Vite", "Gemini API", "Retrieval-Augmented Generation"],
       features: [
         "Architected a single-source-of-truth JSON model powering both the static UI and the AI assistant.",
-        "Engineered a lightweight client-side retrieval function that maps user query intents to relevant JSON snippets.",
-        "Implemented strict system instruction constraints with the Gemini API to anchor responses exclusively to retrieved data and prevent hallucinations.",
+        "Engineered a lightweight rule-based retrieval function that maps user query intents to relevant JSON snippets.",
+        "Implemented strict system instruction constraints with the Gemini API to anchor responses exclusively to retrieved data and reduce unsupported claims.",
         "Designed a responsive 70/30 split-pane interface with context-aware prompt chips that adapt based on the user's navigation state."
       ],
       technicalAreas: {
         "Frontend Engineering": ["React", "Tailwind CSS", "Vite", "State Management"],
-        "Architecture & AI": ["Client-Side RAG", "Data Modeling", "Gemini API Integration", "Prompt Engineering"]
+        "Architecture & AI": ["Retrieval-Augmented Generation", "Data Modeling", "Gemini API Integration", "Prompt Engineering"]
       }
     },
     {
