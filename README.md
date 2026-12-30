@@ -1,142 +1,106 @@
+# Interactive AI Portfolio
 
-# Fanta Kebe | Interactive Portfolio
+A React-based personal portfolio that combines structured navigation with an LLM-powered conversational interface. Visitors can browse my technical projects and professional experience or ask natural-language questions about my work.
 
-**An AI-powered personal portfolio that combines traditional navigation with a conversational interface for exploring my work.**
-
-🌐 **[View Live Portfolio](https://fanta-kebe-portfolio.netlify.app/)**
+**[View the portfolio](https://fanta-kebe-portfolio.netlify.app/)**
 
 ## Overview
 
-I'm Fanta, a Computer Science graduate from the University of Warwick, currently pursuing an MSc in Applied Computational Science and Engineering at Imperial College London.
-
-My background spans software engineering, machine learning, cybersecurity and computational science.
-
-I built this portfolio to go beyond the traditional format of static pages and project listings. Instead, I wanted to create an interactive experience that allows visitors to explore my background in whichever way works best for them: **browsing through a structured interface or asking questions directly.**
-
-The result is a dashboard-inspired portfolio integrated with a context-aware AI assistant powered by Google Gemini.
+I built this project to explore how a language model can complement a traditional portfolio interface using a small, domain-specific knowledge base. A shared data source provides content for both the dashboard and the conversational assistant, avoiding the need to maintain two separate representations of my experience.
 
 ## Features
 
-### Interactive Dashboard
+- **Interactive dashboard:** browse education, projects, experience, technical skills, awards and activities.
+- **Project case studies:** explore individual projects, technologies and technical contributions.
+- **Context-aware assistant:** ask questions about portfolio content using Google Gemini.
+- **Contextual prompts:** navigate from dashboard cards to pre-filled questions and ask about a selected project.
+- **Responsive interface:** desktop chat panel, mobile chat overlay and a persistent light/dark theme.
+- **Professional resources:** access my CV, GitHub and LinkedIn.
 
-A clean, card-based interface organised into four main sections:
+## Technical architecture
 
-- **About** — Background, education and interests.
-- **Projects** — Technical projects, implementation details and outcomes.
-- **Experience** — Professional experience and engineering contributions.
-- **Skills** — Technologies, frameworks and areas of expertise.
-
-### AI Portfolio Assistant
-
-An integrated conversational assistant powered by **Google Gemini**, allowing visitors to ask natural-language questions about my experience.
-
-Example questions:
-
-- What experience does Fanta have in machine learning?
-- Which programming languages and frameworks has she used?
-- Tell me about the Module Insight project.
-- What experience is most relevant to a software engineering role?
-- What has she worked on involving climate technology?
-
-The assistant is designed to answer using information from the portfolio rather than performing general web searches.
-
-### Context-Aware Interactions
-
-The portfolio integrates traditional navigation with conversational exploration.
-
-- **Suggested questions** help visitors discover relevant information.
-- **Contextual prompts** allow visitors to ask questions about specific sections.
-- **Card interactions** provide shortcuts between exploring content and asking the assistant.
-- **Responsive layout** adapts the experience across desktop and mobile devices.
-
-## Architecture
-
-A key architectural decision was to maintain a **single source of truth** for portfolio information.
-
-Both the website and the AI assistant are designed to consume the same structured portfolio data, rather than maintaining separate content sources.
-
-```text
-                  Portfolio Data
-                         |
-              +----------+----------+
-              |                     |
-              v                     v
-         Portfolio UI         AI Assistant
-              |                     |
-              v                     v
-        Browse Content       Context Retrieval
-                                    |
-                                    v
-                              Google Gemini
-                                    |
-                                    v
-                             Grounded Response
+```mermaid
+flowchart TD
+    D["Structured portfolio data"] --> UI["React dashboard"]
+    D --> R["Server-side rule-based context retrieval"]
+    Q["Visitor question"] --> R
+    UI --> S["Selected project (optional)"]
+    S --> R
+    R --> P["Retrieved context + question"]
+    P --> G["Google Gemini REST API"]
+    G --> C["Chat interface"]
 ```
 
-### AI Assistant Workflow
+### Context retrieval and response generation
 
-The conversational assistant follows a retrieval-based approach:
+The assistant uses a lightweight retrieval-augmented generation (RAG) approach implemented in JavaScript. The browser submits questions to a same-origin serverless endpoint; retrieval and model requests run on the server, so the Gemini credential is not included in frontend assets:
 
-1. A visitor submits a natural-language question.
-2. Relevant information is identified from the portfolio dataset.
-3. The retrieved information is provided as context to Google Gemini.
-4. Gemini generates a response grounded in that context.
-5. The answer is displayed within the portfolio interface.
+1. The retrieval function normalises the visitor's query and matches keywords against categories such as machine learning, software engineering, cybersecurity and education.
+2. Matching categories supply relevant portfolio records. If a project is selected, its data takes precedence. Unmatched queries receive a general overview.
+3. Retrieved data is serialised as JSON and included alongside the question in a request to the Gemini API.
+4. A system instruction encourages concise, portfolio-grounded answers and discourages unsupported claims.
+5. The generated response is displayed in the chat interface.
 
-The assistant is instructed to avoid unsupported claims and acknowledge when information is unavailable.
+For a small, structured dataset, keyword-based retrieval avoids introducing a separate embedding pipeline, vector database or retrieval server. The trade-off is sensitivity to vocabulary and limited support for ambiguous queries. The model is prompted at inference time; it is not fine-tuned on portfolio data.
 
-This approach aims to reduce hallucinations while keeping the assistant focused on its intended purpose.
+## Technology stack
 
-## Technical Highlights
+| Area | Technology |
+| --- | --- |
+| Frontend | React, JavaScript |
+| Styling | Tailwind CSS |
+| Build tooling | Vite |
+| Retrieval | Server-side rule-based filtering of structured JavaScript data |
+| Language model | Google Gemini (REST API via a Netlify Function) |
+| Linting | ESLint |
+| Deployment configuration | Netlify-compatible SPA redirect |
 
-### Single Source of Truth
+## Project structure
 
-Portfolio content is maintained separately from the interface and reused across the website and AI assistant.
+```text
+.
+├── public/
+│   ├── _redirects          # SPA hosting configuration
+│   └── cv.pdf              # Downloadable CV
+├── netlify/functions/
+│   └── portfolio-chat.mjs  # Server-side retrieval and Gemini requests
+├── src/
+│   ├── components/
+│   │   ├── Chatbot.jsx      # Chat interface and safe message rendering
+│   │   └── Dashboard.jsx    # Portfolio navigation cards
+│   ├── data/
+│   │   └── portfolio.js     # Shared portfolio knowledge base
+│   ├── lib/
+│   │   └── retriever.js     # Keyword-based context retrieval
+│   ├── App.jsx              # Application layout and navigation state
+│   ├── index.css            # Global styles
+│   └── main.jsx             # React entry point
+├── package.json
+├── package-lock.json
+├── netlify.toml
+└── vite.config.js
+```
 
-This reduces duplication, simplifies updates and helps keep information consistent.
+## Local development
 
-### Grounded AI Integration
+### Prerequisites
 
-Rather than creating a general-purpose chatbot, I designed the assistant around a specific knowledge domain: my professional and technical background.
+- Node.js 22.13+ (22.x) or 24+
+- npm
+- A Gemini API key for the conversational assistant
 
-Google Gemini handles natural-language response generation, while portfolio-specific context provides the information used to formulate answers.
+## Limitations and future improvements
 
-### Contextual User Experience
-
-The AI assistant complements traditional navigation rather than replacing it.
-
-Visitors can explore projects directly or ask follow-up questions to understand specific technologies, responsibilities and engineering decisions.
-
-### Lightweight Architecture
-
-Given the relatively small portfolio knowledge base, the architecture prioritises straightforward context retrieval over introducing unnecessary infrastructure.
-
-This keeps the system maintainable while allowing room for future improvements.
-
-## Featured Work
-
-The portfolio brings together projects and experience across several technical areas:
-
-- **Module Insight** — An NLP-powered platform for analysing student feedback and generating personalised university module recommendations.
-- **Project Ndiyan** — Climate-tech engineering involving IoT infrastructure, environmental monitoring and flood-risk systems.
-- **JPMorganChase** — Machine learning engineering, security monitoring and Python-based security automation.
-
-## Future Improvements
-
-- Expand project case studies with architecture diagrams and implementation details.
-- Introduce source references linking AI responses to portfolio sections.
-- Improve retrieval accuracy and evaluate response grounding.
-- Continue refining accessibility, performance and mobile interactions.
-
-## Live Website
-
-**[fanta-kebe-portfolio.netlify.app](https://fanta-kebe-portfolio.netlify.app/)**
+- Evaluate retrieval coverage and response grounding against a representative set of portfolio questions.
+- Improve retrieval for synonyms and out-of-context questions; add source references to generated responses.
+- Include previous conversational turns in the model context where appropriate. The current assistant retrieves context for each submitted question independently.
+- Monitor API usage and review request limits as traffic grows.
 
 ## Author
 
 **Fanta Kebe**
 
-Computer Science, University of Warwick  
-MSc Applied Computational Science and Engineering, Imperial College London
+MSc Applied Computational Science and Engineering, Imperial College London  
+BSc (Hons) Computer Science, University of Warwick
 
-Software Engineering | Machine Learning | Computational Science
+[GitHub](https://github.com/fantaAstic) · [LinkedIn](https://www.linkedin.com/in/fanta-kebe-287701247/) · [Portfolio](https://fanta-kebe-portfolio.netlify.app/)
