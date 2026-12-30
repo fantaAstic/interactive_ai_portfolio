@@ -1,55 +1,76 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { retrievePortfolioContext } from '../lib/retriever';
 
-// Lightweight formatter to convert **bold**, *italic*, and [links](url) into clean HTML
-const formatMessageText = (text) => {
-  if (!text) return { __html: '' };
+// Render supported Markdown as React nodes, never as raw HTML.
+const formatInline = (text) => {
+  const pattern = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|\/(?!\/)[^\s)]+)\)|\*\*(.*?)\*\*|\*(.*?)\*/g;
+  const nodes = [];
+  let lastIndex = 0;
 
-  const lines = text.split('\n');
-  let inList = false;
-  let htmlLines = [];
+  for (const match of text.matchAll(pattern)) {
+    nodes.push(text.slice(lastIndex, match.index));
+    const key = match.index;
 
-  for (let i = 0; i < lines.length; i++) {
-    let line = lines[i].trim();
-    
-    const formatInline = (str) => {
-      return str
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-[#2563eb] dark:text-[#60a5fa] underline hover:text-[#ea580c] font-semibold">$1 ↗</a>')
-        .replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-slate-900 dark:text-white">$1</strong>')
-        .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>');
-    };
-
-    const isBullet = (line.startsWith('* ') || line.startsWith('- ')) && line.length > 2;
-    
-    if (isBullet) {
-      const content = formatInline(line.substring(2).trim());
-      if (!inList) {
-        htmlLines.push('<ul class="list-disc list-inside space-y-1.5 my-2">');
-        inList = true;
+    if (match[1] !== undefined) {
+      const url = match[2];
+      // Reject backslashes as well as non-HTTP schemes and network-path URLs.
+      if (url.includes('\\')) {
+        nodes.push(match[0]);
+      } else {
+        nodes.push(
+          <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="text-[#2563eb] dark:text-[#60a5fa] underline hover:text-[#ea580c] font-semibold">
+            {match[1]} ↗
+          </a>
+        );
       }
-      htmlLines.push(`<li>${content}</li>`);
+    } else if (match[3] !== undefined) {
+      nodes.push(<strong key={key} className="font-semibold text-slate-900 dark:text-white">{formatInline(match[3])}</strong>);
     } else {
-      if (inList) {
-        htmlLines.push('</ul>');
-        inList = false;
-      }
-      if (line) {
-        const formattedLine = formatInline(line);
-        htmlLines.push(`<p class="mb-1.5">${formattedLine}</p>`);
-      }
+      nodes.push(<em key={key} className="italic">{match[4]}</em>);
     }
-  }
-  
-  if (inList) {
-    htmlLines.push('</ul>');
-  }
 
-  return { __html: htmlLines.join('') };
+    lastIndex = match.index + match[0].length;
+  }
+  nodes.push(text.slice(lastIndex));
+  return nodes;
+};
+
+const formatMessageText = (text) => {
+  if (!text) return null;
+
+  const blocks = [];
+  let bullets = [];
+  let listStart = 0;
+
+  const flushList = () => {
+    if (!bullets.length) return;
+    blocks.push(
+      <ul key={`list-${listStart}`} className="list-disc list-inside space-y-1.5 my-2">
+        {bullets.map(({ content, index }) => <li key={index}>{formatInline(content)}</li>)}
+      </ul>
+    );
+    bullets = [];
+  };
+
+  text.split('\n').forEach((rawLine, index) => {
+    const line = rawLine.trim();
+    const isBullet = (line.startsWith('* ') || line.startsWith('- ')) && line.length > 2;
+
+    if (isBullet) {
+      if (!bullets.length) listStart = index;
+      bullets.push({ content: line.substring(2).trim(), index });
+    } else {
+      flushList();
+      if (line) blocks.push(<p key={`line-${index}`} className="mb-1.5">{formatInline(line)}</p>);
+    }
+  });
+
+  flushList();
+  return blocks;
 };
 
 export default function Chatbot({ inputValue, setInputValue, onClose, activeCategory, selectedProject }) {
   const [messages, setMessages] = useState([
-    { role: 'assistant', text: "Hi, I'm an AI assistant trained on Fanta's portfolio data. What would you like to know about her work?" }
+    { role: 'assistant', text: "Hi, I'm an AI assistant grounded in Fanta's portfolio data. What would you like to know about her work?" }
   ]);
   const messagesEndRef = useRef(null);
 
@@ -87,50 +108,25 @@ export default function Chatbot({ inputValue, setInputValue, onClose, activeCate
     setInputValue('');
     setMessages(prev => [...prev, { role: 'user', text: query }]);
     
-    const retrievedContext = retrievePortfolioContext(query, selectedProject);
-
     setMessages(prev => [...prev, { role: 'assistant', text: "Thinking..." }]);
 
     try {
-      const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-      const model = 'gemini-3.6-flash';
-      
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system_instruction: {
-            parts: [{
-              text: `You are an elite AI portfolio assistant for Fanta Kebe. Answer recruiter questions accurately, concisely, and professionally.
-              
-              STRICT FORMATTING RULES:
-              - Keep responses extremely brief, punchy, and scannable (max 2-3 short sentences or clean bullet points).
-              - Format for a busy recruiter: highlight impact, tech stack, and key metrics immediately.
-              - Do not use dense paragraphs, conversational filler, or raw markdown clutter.
-              - When asked for a CV, provide the link as: [Download CV](/cv.pdf).
-              - When asked for GitHub or LinkedIn, provide them using markdown links: [GitHub](https://github.com/fantaAstic) or [LinkedIn](https://www.linkedin.com/in/fanta-kebe-287701247/).
-              - STRICT RULE: Only use information retrieved from the portfolio context below. Never assume or invent facts.`
-            }]
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: `PORTFOLIO CONTEXT:\n${retrievedContext}\n\nUSER QUESTION: ${query}` }]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.2,
-          }
-        })
+      const response = await fetch('/api/portfolio-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, projectTitle: selectedProject?.title ?? null })
       });
 
-      const data = await response.json();
-      
-      if (data.error) {
-        throw new Error(data.error.message || "Gemini API error");
+      if (response.status === 429) {
+        throw new Error('Too many requests. Please try again shortly.');
       }
 
-      const answer = data.candidates[0].content.parts[0].text;
+      const data = await response.json();
+      if (!response.ok || typeof data.answer !== 'string') {
+        throw new Error(data.error || 'The portfolio assistant is temporarily unavailable.');
+      }
+
+      const answer = data.answer;
 
       setMessages(prev => {
         const newMsgs = [...prev];
@@ -170,7 +166,7 @@ export default function Chatbot({ inputValue, setInputValue, onClose, activeCate
                 ? 'bg-[#ea580c] text-white rounded-br-none shadow-sm font-medium' 
                 : 'bg-slate-100 dark:bg-[#1b345c] text-slate-800 dark:text-slate-100 rounded-bl-none border border-slate-200/60 dark:border-blue-900/30'
             }`}>
-              <div dangerouslySetInnerHTML={formatMessageText(msg.text)} />
+              <div>{formatMessageText(msg.text)}</div>
             </div>
           </div>
         ))}
