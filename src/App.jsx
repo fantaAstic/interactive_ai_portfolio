@@ -190,6 +190,22 @@ export default function App() {
                           ))}
                         </div>
 
+                        {selectedProject.links?.length > 0 && (
+                          <div className="flex flex-wrap gap-3 mb-8">
+                            {selectedProject.links.map(link => (
+                              <a
+                                key={link.url}
+                                href={link.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 rounded-md border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-950/30 px-3.5 py-2 text-xs font-mono font-semibold text-[#2563eb] dark:text-[#60a5fa] hover:border-[#ea580c] hover:text-[#ea580c] dark:hover:text-[#f97316] transition-colors"
+                              >
+                                {link.label} ↗
+                              </a>
+                            ))}
+                          </div>
+                        )}
+
                         {selectedProject.features && selectedProject.features.length > 0 && (
                           <div className="mb-8">
                             <h5 className="text-xs font-mono uppercase tracking-widest text-slate-400 mb-3">Key Contributions</h5>
@@ -202,6 +218,47 @@ export default function App() {
                               ))}
                             </ul>
                           </div>
+                        )}
+                        {selectedProject.results?.length > 0 && (
+                          <section className="mb-8">
+                            <h5 className="text-xs font-mono uppercase tracking-widest text-slate-400 mb-3">Results & Evaluation</h5>
+                            <ul className="space-y-2.5">
+                              {selectedProject.results.map(result => (
+                                <li key={result} className="flex items-start text-slate-700 dark:text-slate-300 text-sm">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#ea580c] dark:bg-[#f97316] mr-3 mt-2 flex-shrink-0"></span>
+                                  <span className="leading-relaxed">{result}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
+                        )}
+
+                        {selectedProject.figures?.length > 0 && (
+                          <section className="mb-8 space-y-5">
+                            <h5 className="text-xs font-mono uppercase tracking-widest text-slate-400 mb-3">Experiments & Visuals</h5>
+                            {selectedProject.figures.map(figure => (
+                              <figure key={figure.src} className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111827]">
+                                <a href={figure.src} target="_blank" rel="noopener noreferrer" aria-label={`Open full-size image: ${figure.alt}`} className="block">
+                                  <img src={figure.src} alt={figure.alt} loading="lazy" className="block w-full max-h-[600px] object-contain bg-white" />
+                                </a>
+                                <figcaption className="px-4 py-3 text-xs md:text-sm leading-relaxed text-slate-600 dark:text-slate-400">{figure.caption}</figcaption>
+                              </figure>
+                            ))}
+                          </section>
+                        )}
+
+                        {selectedProject.limitations?.length > 0 && (
+                          <section className="pt-5 border-t border-slate-100 dark:border-slate-800">
+                            <h5 className="text-xs font-mono uppercase tracking-widest text-slate-400 mb-3">Scope & Limitations</h5>
+                            <ul className="space-y-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                              {selectedProject.limitations.map(limitation => (
+                                <li key={limitation} className="flex items-start">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#ea580c] dark:bg-[#f97316] mr-3 mt-2 flex-shrink-0"></span>
+                                  <span>{limitation}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
                         )}
                       </div>
                     </div>
@@ -274,15 +331,6 @@ export default function App() {
                   </p>
                   
                   <div className="flex items-center gap-8 mt-8">
-                    <a 
-                      href={portfolioData.profile.links.cv} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-xs font-mono uppercase tracking-widest font-bold text-[#2563eb] dark:text-[#60a5fa] hover:text-[#ea580c] dark:hover:text-[#f97316] flex items-center gap-1.5 transition-colors group"
-                    >
-                      <span>CV</span>
-                      <span className="text-sm group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
-                    </a>
                     <a 
                       href={portfolioData.profile.links.github} 
                       target="_blank" 

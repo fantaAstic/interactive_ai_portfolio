@@ -1,53 +1,108 @@
 import { portfolioData } from '../data/portfolio.js';
 
+// Normalise punctuation, hyphens and case without fuzzy substring matches
+// (for example, "ml" must not match an unrelated word).
+const normalise = text => String(text).toLowerCase()
+  .replace(/[^a-z0-9]+/g, ' ')
+  .trim();
+const contains = (q, term) => {
+  const needle = normalise(term);
+  return Boolean(needle) && (' ' + q + ' ').includes(' ' + needle + ' ');
+};
+const matchesAny = (q, terms) => terms.some(term => contains(q, term));
+
 export function retrievePortfolioContext(query, selectedProject) {
-  const q = query.toLowerCase();
-  
+  const q = normalise(query);
+
+  // There is no publicly hosted CV. Answer with an available contact channel.
+  if (matchesAny(q, ['cv', 'resume', 'curriculum vitae'])) {
+    return JSON.stringify({
+      category: 'CV availability',
+      data: { message: 'A downloadable CV is not published on this portfolio.', linkedin: portfolioData.profile.links.linkedin }
+    }, null, 2);
+  }
+
   if (selectedProject) {
     return JSON.stringify(selectedProject, null, 2);
   }
 
-  let contextSnippets = [];
+  const contextSnippets = [];
+  const add = (category, data) => contextSnippets.push({ category, data });
+  const projects = portfolioData.projects;
+  const projectMatches = projects.filter(project =>
+    matchesAny(q, [project.title, ...(project.aliases || [])])
+  );
 
-  if (q.includes('ml') || q.includes('machine learning') || q.includes('nlp') || q.includes('bert') || q.includes('transformer')) {
-    const mlProjects = portfolioData.projects.filter(p => p.technologies.some(t => ['NLP', 'BART', 'LDA', 'Machine Learning', 'BERT / Transformers'].includes(t)));
-    const mlExp = portfolioData.experience.filter(e => e.role.toLowerCase().includes('machine learning') || e.description.toLowerCase().includes('nlp') || e.description.toLowerCase().includes('bert'));
-    contextSnippets.push({ category: "Machine Learning Projects & Experience", data: { mlProjects, mlExp } });
+  if (projectMatches.length) add('Matching project case studies', projectMatches);
+
+  const mlQuery = matchesAny(q, [
+    'ml', 'ai', 'machine learning', 'deep learning', 'computer vision', 'nlp',
+    'bert', 'transformer', 'transformers', 'pytorch', 'scikit learn', 'model training', 'model evaluation'
+  ]);
+  if (mlQuery) {
+    const mlProjects = projects.filter(p => p.topics?.some(topic =>
+      ['machine learning', 'deep learning', 'nlp', 'computer vision', 'ai'].includes(topic)
+    ));
+    const mlExp = portfolioData.experience.filter(e => e.role.toLowerCase().includes('machine learning'));
+    add('Machine Learning Projects & Experience', { mlProjects, mlExp });
   }
 
-  if (q.includes('swe') || q.includes('software') || q.includes('full-stack') || q.includes('code') || q.includes('build') || q.includes('react')) {
-    contextSnippets.push({ category: "Software Engineering & Projects", data: portfolioData.projects });
+  if (matchesAny(q, [
+    'research', 'scientific computing', 'computational science', 'numerical modelling',
+    'numerical methods', 'simulation', 'simulations', 'ode', 'odes', 'stochastic', 'markov',
+    'probabilistic modelling', 'physics', 'convergence', 'solver', 'experiments'
+  ])) {
+    add('Research & Scientific Computing', projects.filter(p => p.topics?.some(topic =>
+      ['research', 'scientific computing', 'numerical modelling', 'stochastic modelling'].includes(topic)
+    )));
   }
 
-  if (q.includes('security') || q.includes('cyber') || q.includes('splunk') || q.includes('jpmorgan')) {
-    const cyberExp = portfolioData.experience.filter(e => e.company.toLowerCase().includes('jpmorgan'));
-    contextSnippets.push({ category: "Cybersecurity & Experience", data: cyberExp });
+  if (matchesAny(q, ['swe', 'software', 'full stack', 'code', 'build', 'react', 'backend', 'frontend'])) {
+    add('Software Engineering & Projects', {
+      projects: projects.filter(p => p.topics?.includes('software engineering')),
+      experience: portfolioData.experience
+    });
   }
 
-  if (q.includes('skill') || q.includes('languages') || q.includes('technologies')) {
-    contextSnippets.push({ category: "Technical Skills", data: portfolioData.skills });
+  if (matchesAny(q, ['project', 'projects', 'portfolio', 'case study', 'case studies', 'strongest projects'])) {
+    // Named case studies have already been retrieved in full.
+    if (!projectMatches.length) add('Project case studies', projects);
   }
-
-  if (q.includes('education') || q.includes('degree') || q.includes('imperial') || q.includes('warwick') || q.includes('scholarship')) {
-    contextSnippets.push({ category: "Education & Background", data: portfolioData.education });
+  if (matchesAny(q, ['experience', 'employment', 'roles', 'internship', 'internships', 'career', 'work history'])) {
+    add('Professional Experience', portfolioData.experience);
   }
-
-  if (q.includes('award') || q.includes('hackathon') || q.includes('extracurricular') || q.includes('activities') || q.includes('leadership')) {
-    contextSnippets.push({ category: "Awards & Activities", data: portfolioData.activities });
+  if (matchesAny(q, ['security', 'cyber', 'cybersecurity', 'splunk', 'jpmorgan', 'soar'])) {
+    add('Cybersecurity & Experience', portfolioData.experience.filter(e => e.company.toLowerCase().includes('jpmorgan')));
   }
-
-  if (q.includes('cv') || q.includes('resume') || q.includes('download')) {
-    contextSnippets.push({ category: "CV Link Reference", data: { cvUrl: "/cv.pdf", message: "Use link [Download CV](/cv.pdf)" } });
+  if (matchesAny(q, ['skill', 'skills', 'languages', 'technologies', 'tech stack'])) {
+    add('Technical Skills', portfolioData.skills);
   }
-
-  if (q.includes('link') || q.includes('profile') || q.includes('github') || q.includes('linkedin')) {
-    contextSnippets.push({ category: "Profile Links", data: portfolioData.profile.links });
+  if (matchesAny(q, ['education', 'degree', 'imperial', 'warwick', 'scholarship', 'graduation', 'msc'])) {
+    add('Education & Background', portfolioData.education);
+  }
+  if (matchesAny(q, ['award', 'awards', 'hackathon', 'hackathons', 'extracurricular', 'activities', 'leadership', 'scholarship'])) {
+    add('Awards & Activities', portfolioData.activities);
+  }
+  if (matchesAny(q, ['link', 'links', 'profile', 'github', 'linkedin', 'repository', 'repo', 'contact'])) {
+    add('Profile Links', portfolioData.profile.links);
+    if (!projectMatches.length && matchesAny(q, ['github', 'repository', 'repo', 'links'])) {
+      add('Published project links', projects.filter(p => p.links?.length).map(p => ({ title: p.title, links: p.links })));
+    }
+  }
+  if (matchesAny(q, ['about', 'background', 'interests', 'motivation'])) {
+    add('Profile & Background', { profile: portfolioData.profile, about: portfolioData.aboutContent, education: portfolioData.education });
   }
 
   if (contextSnippets.length === 0) {
-    contextSnippets.push({ 
-      category: "General Portfolio Overview", 
-      data: { profile: portfolioData.profile, about: portfolioData.aboutContent, projects: portfolioData.projects.map(p => p.title), activities: portfolioData.activities.map(a => a.title) } 
+    // Full records, not only titles: an unfamiliar question can still be grounded.
+    add('General Portfolio Overview', {
+      profile: portfolioData.profile,
+      about: portfolioData.aboutContent,
+      education: portfolioData.education,
+      experience: portfolioData.experience,
+      projects,
+      skills: portfolioData.skills,
+      activities: portfolioData.activities
     });
   }
 

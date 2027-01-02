@@ -11,11 +11,11 @@ I built this project to explore how a language model can complement a traditiona
 ## Features
 
 - **Interactive dashboard:** browse education, projects, experience, technical skills, awards and activities.
-- **Project case studies:** explore individual projects, technologies and technical contributions.
+- **Project case studies:** explore individual projects, technologies, contributions, available results, limitations, repository links and live demos.
 - **Context-aware assistant:** ask questions about portfolio content using Google Gemini.
 - **Contextual prompts:** navigate from dashboard cards to pre-filled questions and ask about a selected project.
 - **Responsive interface:** desktop chat panel, mobile chat overlay and a persistent light/dark theme.
-- **Professional resources:** access my CV, GitHub and LinkedIn.
+- **Professional resources:** access my GitHub and LinkedIn.
 
 ## Technical architecture
 
@@ -36,7 +36,7 @@ flowchart TD
 The assistant uses a lightweight retrieval-augmented generation (RAG) approach implemented in JavaScript. The browser submits questions to a same-origin serverless endpoint; retrieval and model requests run on the server, so the Gemini credential is not included in frontend assets:
 
 1. The retrieval function normalises the visitor's query and matches keywords against categories such as machine learning, software engineering, cybersecurity and education.
-2. Matching categories supply relevant portfolio records. If a project is selected, its data takes precedence. Unmatched queries receive a general overview.
+2. Matching categories supply relevant portfolio records. If a project is selected, its data takes precedence; named-project queries retrieve full project records. Unmatched queries receive a general overview that includes project details.
 3. Retrieved data is serialised as JSON and included alongside the question in a request to the Gemini API.
 4. A system instruction encourages concise, portfolio-grounded answers and discourages unsupported claims.
 5. The generated response is displayed in the chat interface.
@@ -61,7 +61,7 @@ For a small, structured dataset, keyword-based retrieval avoids introducing a se
 .
 ├── public/
 │   ├── _redirects          # SPA hosting configuration
-│   └── cv.pdf              # Downloadable CV
+│   └── projects/           # Project figures and poster
 ├── netlify/functions/
 │   └── portfolio-chat.mjs  # Server-side retrieval and Gemini requests
 ├── src/
@@ -89,12 +89,52 @@ For a small, structured dataset, keyword-based retrieval avoids introducing a se
 - npm
 - A Gemini API key for the conversational assistant
 
+Install the dependencies from the repository root:
+
+```bash
+npm ci
+npm run dev
+```
+
+Open the local URL shown by Vite. The portfolio can be browsed without an API key.
+
+To run the portfolio with the assistant locally, stop Vite and copy `.env.example` to `.env`:
+
+```dotenv
+GEMINI_API_KEY=your_development_key
+```
+
+Start Netlify's local development server (which also runs the Vite frontend):
+
+```bash
+npx netlify-cli dev
+```
+
+Open the URL printed by Netlify Dev. Restart it when changing environment variables. The model identifier is configured in `netlify/functions/portfolio-chat.mjs` and must be available to the API account.
+
+### Deployment on Netlify
+
+- Set `GEMINI_API_KEY` in the Netlify project's environment variables, available to Functions at runtime.
+- Remove the former `VITE_GEMINI_API_KEY` variable and rotate any key previously included in a public browser build.
+- Deploy from the Git repository so Netlify builds both the frontend and the function. The build command and publish directory are provided in `netlify.toml`.
+
+The function validates inputs, reconstructs context from the portfolio data rather than trusting client-supplied context, returns generic upstream errors, and configures a per-IP request limit. Configure Gemini quotas and monitor usage; per-IP limiting is not an absolute spending cap.
+
+### Other commands
+
+```bash
+npm run lint      # Run ESLint
+npm run build     # Generate a production build in dist/
+npm run preview   # Preview the production build locally
+```
+
 ## Limitations and future improvements
 
 - Evaluate retrieval coverage and response grounding against a representative set of portfolio questions.
 - Improve retrieval for synonyms and out-of-context questions; add source references to generated responses.
 - Include previous conversational turns in the model context where appropriate. The current assistant retrieves context for each submitted question independently.
 - Monitor API usage and review request limits as traffic grows.
+- Add automated tests covering retrieval behaviour, error handling and key interactions.
 
 ## Author
 
